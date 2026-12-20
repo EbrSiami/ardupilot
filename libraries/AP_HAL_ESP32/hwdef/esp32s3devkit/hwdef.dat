@@ -1,0 +1,70 @@
+# Configuration for ESP32-S3-CAM Trainer Plane (Custom ArduPilot)
+define HAL_ESP32_BOARD_NAME "esp32s3devkit"
+
+#----- SPI BUS FOR IMU -----
+#            Host         DMA Channel      MOSI         MISO         SCLK
+ESP32_SPIBUS SPI2_HOST    SPI_DMA_CH_AUTO  GPIO_NUM_11  GPIO_NUM_13  GPIO_NUM_12
+
+#----- SPI DEVICES -----
+#            Name         Bus Device ChipSel      Mode LoSpeed HiSpeed
+ESP32_SPIDEV mpu6500      0   0      GPIO_NUM_10  0    1*MHZ   4*MHZ
+
+#----- INS / IMU (MPU6500) -----
+IMU Invensense SPI:mpu6500 ROTATION_NONE
+define HAL_INS_DEFAULT HAL_INS_MPU6500_SPI
+define INS_MAX_INSTANCES 1
+
+#----- I2C BUS FOR BARO & COMPASS -----
+#            Port       SDA          SCL          SPEED    INTERNAL SOFT
+# Set to 'false' so external sensors (compass/baro) are probed
+ESP32_I2CBUS I2C_NUM_0  GPIO_NUM_15  GPIO_NUM_16  100*KHZ  false    false
+define HAL_I2C_INTERNAL_MASK 0
+
+#----- COMPASS (QMC5883P @ 0x2C) -----
+define AP_COMPASS_QMC5883P_ENABLED 1
+define AP_COMPASS_PROBING_ENABLED 1
+define HAL_COMPASS_AUTO_ROT_DEFAULT 0
+
+#----- BAROMETER (BMP280) -----
+BARO BMP280 I2C:0:0x76
+define AP_BARO_BMP280_ENABLED 1
+define HAL_BARO_ALLOW_INIT_NO_BARO 1
+
+#----- RC INPUT (PPM Receiver) -----
+define HAL_ESP32_RMT_RX_PIN_NUMBER GPIO_NUM_14
+define HAL_ESP32_RCIN GPIO_NUM_14
+
+#----- PWM SERVO / ESC OUTPUTS (Plane Configuration) -----
+# Note: Check if GPIO 4 is connected to the onboard flash LED on your CAM board!
+ESP32_RCOUT GPIO_NUM_4   # CH1: Aileron Servo
+ESP32_RCOUT GPIO_NUM_5   # CH2: Elevator Servo
+ESP32_RCOUT GPIO_NUM_6   # CH3: Throttle ESC
+ESP32_RCOUT GPIO_NUM_7   # CH4: Rudder Servo
+
+#----- UARTS -----
+#            Port        RX           TX
+ESP32_SERIAL UART_NUM_0  GPIO_NUM_44  GPIO_NUM_43  # Console / USB Serial (SERIAL0)
+ESP32_SERIAL UART_NUM_1  GPIO_NUM_18  GPIO_NUM_17  # GPS (SERIAL1)
+
+# Configure SERIAL1 for GPS
+define DEFAULT_SERIAL1_PROTOCOL SerialProtocol_GPS
+define DEFAULT_SERIAL1_BAUD 9
+
+#----- SD CARD (SDMMC 1-Bit Mode) -----
+define HAVE_FILESYSTEM_SUPPORT 1
+define HAL_ESP32_SDMMC 1
+define HAL_ESP32_SDCARD 1
+define LOGGER_MAVLINK_SUPPORT 1
+define HAL_OS_POSIX_IO 1
+define HAL_LOGGING_BACKENDS_DEFAULT 1
+
+# ESP32-S3-CAM SD Slot Pinout
+define HAL_ESP32_SDMMC_CLK GPIO_NUM_39
+define HAL_ESP32_SDMMC_CMD GPIO_NUM_38
+define HAL_ESP32_SDMMC_D0  GPIO_NUM_40
+
+#----- TELEMETRY / WIFI -----
+# 1 = TCP (Client connects to 192.168.4.1:14550), 2 = UDP
+define HAL_ESP32_WIFI 2
+define WIFI_SSID "ebrahim_ardupilot"
+define WIFI_PWD "ebram1323"
