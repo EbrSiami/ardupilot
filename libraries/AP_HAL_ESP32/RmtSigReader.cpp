@@ -15,7 +15,7 @@ void RmtSigReader::init()
     config.mem_block_num = 2; //each block could store 64 pulses
     config.flags = 0;
     config.rx_config.filter_en = true;
-    config.rx_config.filter_ticks_thresh = 8;
+    config.rx_config.filter_ticks_thresh = 100;
     config.rx_config.idle_threshold = idle_threshold;
 
     rmt_config(&config);
