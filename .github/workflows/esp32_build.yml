@@ -1,0 +1,93 @@
+name: ESP32 Build
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - 'AntennaTracker/**'
+      - 'ArduSub/**'
+      - 'Blimp/**'
+      - 'Rover/**'
+      - 'libraries/AP_HAL_ChibiOS/**'
+      - 'libraries/AP_HAL_Linux/**'
+      - 'libraries/AP_HAL_QURT/**'
+      - 'libraries/AP_HAL_SITL/**'
+      - 'libraries/SITL/**'
+      - '**.md'
+      - '.github/**'
+      - '!.github/actions/**'
+      - '!.github/problem-matchers/**'
+      - '!.github/workflows/esp32_build.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    container: ardupilot/ardupilot-dev-esp32:v0.2.0
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [esp32s3devkit]
+        gcc: [10]
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+
+      - uses: ./.github/actions/setup-ccache
+        with:
+          key-suffix: ${{ matrix.config }}
+
+      - name: Register problem matchers
+        run: |
+          echo "::add-matcher::.github/problem-matchers/gcc.json"
+          echo "::add-matcher::.github/problem-matchers/python.json"
+          echo "::add-matcher::.github/problem-matchers/autotestwarn.json"
+          echo "::add-matcher::.github/problem-matchers/autotestfail.json"
+
+      - name: Build Plane for ${{ matrix.config }}
+        env:
+          CI_BUILD_TARGET: ${{ matrix.config }}
+          IDF_CCACHE_ENABLE: 1
+          CCACHE_MAXSIZE: 1G
+        shell: bash
+        run: |
+          git config --global --add safe.directory ${GITHUB_WORKSPACE}
+          source $IDF_PATH/export.sh
+          which cmake
+
+          ./waf configure --board ${{ matrix.config }}
+          ./waf plane
+
+          mkdir -p out
+          cp build/${{ matrix.config }}/esp-idf_build/ardupilot.bin out/ArduPlane.${{ matrix.config }}.bin
+          cp build/${{ matrix.config }}/esp-idf_build/ardupilot.elf out/ArduPlane.${{ matrix.config }}.elf
+          cp build/${{ matrix.config }}/esp-idf_build/bootloader/bootloader.bin out/bootloader.${{ matrix.config }}.bin
+          if [ -f build/${{ matrix.config }}/esp-idf_build/bootloader/bootloader.elf ]; then
+            cp build/${{ matrix.config }}/esp-idf_build/bootloader/bootloader.elf out/bootloader.${{ matrix.config }}.elf
+          fi
+          cp build/${{ matrix.config }}/esp-idf_build/partition_table/partition-table.bin out/partition-table.${{ matrix.config }}.bin
+
+          echo "### Output files:" >> $GITHUB_STEP_SUMMARY
+          ls -lh out/ >> $GITHUB_STEP_SUMMARY
+          ccache -s
+
+      - uses: ./.github/actions/save-ccache
+        with:
+          key-suffix: ${{ matrix.config }}
+
+      - name: Archive artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp32-binaries-${{ matrix.config }}
+          path: out/*
+          if-no-files-found: warn
+          retention-days: 14
