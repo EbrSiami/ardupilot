@@ -32,7 +32,7 @@
 #include <sys/types.h>
 #include "SPIDevice.h"
 
-#ifdef HAL_ESP32_SDCARD
+#if defined(HAL_ESP32_SDCARD) && (HAL_ESP32_SDCARD != 0)
 
 #if CONFIG_IDF_TARGET_ESP32S2 ||CONFIG_IDF_TARGET_ESP32C3
 #define SPI_DMA_CHAN    host.slot
@@ -125,16 +125,27 @@ void mount_sdcard_mmc()
 
     // This initializes the slot without card detect (CD) and write protect (WP) signals.
     // Modify slot_config.gpio_cd and slot_config.gpio_wp if your board has these signals.
-    sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();
+	sdmmc_slot_config_t slot_config = SDMMC_SLOT_CONFIG_DEFAULT();
+	    slot_config.width = 1;
 
-    // To use 1-line SD mode (this driver does), uncomment the following line:
-    slot_config.width = 1;
-
-    // GPIOs 15, 2, 4, 12, 13 should have external 10k pull-ups.
-    // Internal pull-ups are not sufficient. However, enabling internal pull-ups
-    // does make a difference some boards, so we do that here.
-    gpio_set_pull_mode(GPIO_NUM_15, GPIO_PULLUP_ONLY);   // CMD, needed in 4- and 1- line modes
-    gpio_set_pull_mode(GPIO_NUM_2, GPIO_PULLUP_ONLY);    // D0, needed in 4- and 1-line modes
+    #if SOC_SDMMC_USE_GPIO_MATRIX
+    // ESP32-S3: Route SDMMC to the real S3-CAM micro-SD slot pins!
+    #ifdef HAL_ESP32_SDMMC_CLK
+    	slot_config.clk = (gpio_num_t)HAL_ESP32_SDMMC_CLK;
+    	slot_config.cmd = (gpio_num_t)HAL_ESP32_SDMMC_CMD;
+    	slot_config.d0  = (gpio_num_t)HAL_ESP32_SDMMC_D0;
+    #else
+    	slot_config.clk = GPIO_NUM_39;
+    	slot_config.cmd = GPIO_NUM_38;
+    	slot_config.d0  = GPIO_NUM_40;
+    #endif
+	    gpio_set_pull_mode(slot_config.cmd, GPIO_PULLUP_ONLY);
+	    gpio_set_pull_mode(slot_config.d0,  GPIO_PULLUP_ONLY);
+    #else
+	    // Legacy ESP32 (classic) hardcoded pins
+	    gpio_set_pull_mode(GPIO_NUM_15, GPIO_PULLUP_ONLY);
+	    gpio_set_pull_mode(GPIO_NUM_2,  GPIO_PULLUP_ONLY);
+    #endif
     //gpio_set_pull_mode(GPIO_NUM_4, GPIO_PULLUP_ONLY);    // D1, needed in 4-line mode only
     //gpio_set_pull_mode(GPIO_NUM_12, GPIO_PULLUP_ONLY);   // D2, needed in 4-line mode only
     //
